@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Générateur de devis – artisans du bâtiment</title>
+<style>
+:root{--bg:#e9e6df;--paper:#fff;--ink:#23262b;--mute:#6b7078;--line:#d6d2c8;--acc:#f2b705;--accink:#3a2c00}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1d20;--paper:#25282c;--ink:#ecebe6;--mute:#9aa0a8;--line:#3b3f45;--acc:#f2b705;--accink:#1d1500}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.bar{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg);display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.6rem 1rem}
+.bar b{margin-right:auto;font-size:1.05rem}
+button,select{font:inherit;border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:.4rem .8rem;border-radius:4px;cursor:pointer}
+button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.doc{max-width:900px;margin:1rem auto;background:var(--paper);padding:2rem;border-top:10px solid var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+h1{margin:0;font-size:2rem;letter-spacing:.02em}
+.head{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:flex-start}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin:1.5rem 0}
+@media(max-width:640px){.cols{grid-template-columns:1fr}.doc{padding:1rem}}
+fieldset{border:1px solid var(--line);padding:.7rem;margin:0;border-radius:4px}
+legend{font-weight:700;padding:0 .4rem}
+input,textarea{width:100%;font:inherit;color:inherit;background:transparent;border:0;border-bottom:1px dashed var(--line);padding:.25rem .1rem;margin:.1rem 0}
+textarea{resize:vertical;border:1px dashed var(--line)}
+table{width:100%;border-collapse:collapse;margin-top:.5rem}
+th{text-align:left;font-size:.8rem;color:var(--mute);border-bottom:2px solid var(--ink);padding:.3rem}
+td{padding:.1rem .2rem;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n input{text-align:right}
+.tot{margin-left:auto;width:min(340px,100%);margin-top:1rem}
+.tot div{display:flex;justify-content:space-between;padding:.25rem 0;border-bottom:1px solid var(--line)}
+.tot .ttc{font-size:1.25rem;font-weight:800;border-bottom:3px solid var(--acc)}
+.tools{display:flex;flex-wrap:wrap;gap:.5rem;margin:.8rem 0;align-items:center}
+.small{font-size:.8rem;color:var(--mute)}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-top:2rem}
+.sign div{border:1px solid var(--line);min-height:110px;padding:.5rem}
+.x{border:0;background:none;color:var(--mute);font-size:1.1rem;padding:0 .4rem}
+@media print{body{background:#fff;color:#000}.bar,.tools,.x,.noprint{display:none!important}.doc{box-shadow:none;margin:0;max-width:none;padding:0;background:#fff}
+input,textarea{border:0!important;color:#000}fieldset{border-color:#999}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>🛠 Générateur de devis</b>
+  <button id="save">Enregistrer</button>
+  <button id="export">Exporter (.json)</button>
+  <button id="import">Importer</button>
+  <button id="new">Nouveau devis</button>
+  <button id="print" class="pri">Imprimer / PDF</button>
+  <input id="file" type="file" accept=".json" hidden>
+</div>
+
+<main class="doc">
+  <div class="head">
+    <h1>DEVIS</h1>
+    <div style="min-width:220px">
+      <label>N° <input data-k="num"></label>
+      <label>Date <input type="date" data-k="date"></label>
+      <label>Valable (jours) <input type="number" data-k="valid" value="30"></label>
+    </div>
+  </div>
+
+  <div class="cols">
+    <fieldset><legend>Entreprise</legend>
+      <input data-k="eNom" placeholder="Nom / raison sociale">
+      <input data-k="eAdr" placeholder="Adresse">
+      <input data-k="eTel" placeholder="Téléphone">
+      <input data-k="eMail" placeholder="E-mail">
+      <input data-k="eSiret" placeholder="SIRET">
+      <input data-k="eAss" placeholder="Assurance décennale / RC Pro (n° et assureur)">
+    </fieldset>
+    <fieldset><legend>Client</legend>
+      <input data-k="cNom" placeholder="Nom du client">
+      <input data-k="cAdr" placeholder="Adresse de facturation">
+      <input data-k="cTel" placeholder="Téléphone / e-mail">
+      <input data-k="cChantier" placeholder="Adresse du chantier (si différente)">
+    </fieldset>
+  </div>
+
+  <input data-k="objet" placeholder="Objet des travaux (ex. : Remplacement du tableau électrique)" style="font-weight:700;font-size:1.1rem">
+
+  <div class="tools">
+    <select id="metier"><option value="">Ajouter une prestation type…</option></select>
+    <button id="addLine">+ Ligne vide</button>
+    <span class="small">Les prix types sont indicatifs : modifiez-les.</span>
+  </div>
+
+  <div style="overflow-x:auto">
+  <table>
+    <thead><tr><th>Désignation</th><th style="width:70px">Qté</th><th style="width:70px">Unité</th><th style="width:100px">PU HT</th><th style="width:80px">TVA %</th><th style="width:100px">Total HT</th><th class="noprint" style="width:30px"></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  </div>
+
+  <div class="tools noprint">
+    <label><input type="checkbox" id="franchise" data-k="franchise" style="width:auto"> Franchise en base de TVA (auto-entrepreneur, art. 293 B du CGI)</label>
+  </div>
+
+  <div class="tot">
+    <div><span>Total HT</span><span id="tHT"></span></div>
+    <div><span>Remise (%) <input type="number" data-k="remise" value="0" min="0" max="100" style="width:60px;text-align:right"></span><span id="tRem"></span></div>
+    <div><span>Total HT net</span><span id="tNet"></span></div>
+    <div><span>TVA</span><span id="tTVA"></span></div>
+    <div class="ttc"><span>Total TTC</span><span id="tTTC"></span></div>
+    <div><span>Acompte (%) <input type="number" data-k="acompte" value="30" min="0" max="100" style="width:60px;text-align:right"></span><span id="tAc"></span></div>
+  </div>
+
+  <p><label>Conditions / délais / remarques<br>
+  <textarea data-k="cond" rows="4">Paiement : acompte à la commande, solde à la fin des travaux. Délai de réalisation : à convenir. Devis gratuit. Tout travail supplémentaire fera l'objet d'un avenant.</textarea></label></p>
+  <p class="small" id="mention"></p>
+
+  <div class="sign">
+    <div>L'entreprise<br><span class="small">Date et signature</span></div>
+    <div>Le client<br><span class="small">Date, signature précédée de « Bon pour accord »</span></div>
+  </div>
+</main>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const eur=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n||0);
+const PRESETS={
+ "Électricien":[["Remplacement tableau électrique (fourniture et pose)","forfait",950,10],["Point lumineux (fourniture et pose)","u",85,10],["Prise de courant 16A","u",65,10],["Mise aux normes NF C 15-100 – diagnostic","forfait",150,10],["Main d'œuvre","h",55,10]],
+ "Plombier":[["Remplacement chauffe-eau 200 L","forfait",1200,10],["Remplacement mitigeur","u",180,10],["Recherche et réparation de fuite","forfait",220,10],["Installation WC suspendu","forfait",780,10],["Main d'œuvre","h",55,10]],
+ "Plaquiste / Peintre":[["Pose de placo BA13 (cloison ou doublage)","m²",38,10],["Enduit + peinture 2 couches","m²",28,10],["Bande et finitions","m²",12,10]],
+ "Carreleur / Maçon":[["Dépose ancien carrelage","m²",25,10],["Pose carrelage sol (hors fourniture)","m²",55,10],["Ragréage","m²",14,10],["Petite maçonnerie","h",50,10]],
+ "Divers":[["Déplacement","forfait",40,20],["Évacuation des gravats","forfait",120,20],["Fournitures","forfait",0,20]]
+};
+Object.entries(PRESETS).forEach(([g,items])=>{const o=document.createElement('optgroup');o.label=g;items.forEach((it,i)=>{const op=document.createElement('option');op.value=g+'|'+i;op.textContent=it[0];o.append(op)});$('#metier').append(o)});
+
+let lines=[];
+function mk(tag,props){return Object.assign(document.createElement(tag),props)}
+function renderRows(){
+  const tb=$('#rows');tb.innerHTML='';
+  lines.forEach((l,i)=>{
+    const tr=mk('tr');
+    const cell=(k,type,cls)=>{const td=mk('td');if(cls)td.className=cls;const inp=mk('input',{type,value:l[k]});if(type==='number')inp.step='any';
+      inp.setAttribute('aria-label',k);inp.oninput=()=>{l[k]=type==='number'?parseFloat(inp.value)||0:inp.value;totals()};td.append(inp);tr.append(td)};
+    cell('d','text');cell('q','number','n');cell('u','text');cell('p','number','n');cell('t','number','n');
+    const tot=mk('td',{className:'n'});tot.style.textAlign='right';tot.dataset.i=i;tr.append(tot);
+    const del=mk('td',{className:'noprint'});del.append(mk('button',{className:'x',textContent:'✕',title:'Supprimer',onclick:()=>{lines.splice(i,1);renderRows()}}));tr.append(del);
+    tb.append(tr);
+  });totals();
+}
+function totals(){
+  const fr=$('#franchise').checked, rem=(parseFloat($('[data-k=remise]').value)||0)/100, ac=(parseFloat($('[data-k=acompte]').value)||0)/100;
+  let ht=0,tva=0;
+  lines.forEach((l,i)=>{const t=(l.q||0)*(l.p||0);ht+=t;tva+=fr?0:t*(1-rem)*(l.t||0)/100;const c=$(`td[data-i="${i}"]`);if(c)c.textContent=eur(t)});
+  const net=ht*(1-rem),ttc=net+tva;
+  $('#tHT').textContent=eur(ht);$('#tRem').textContent='− '+eur(ht*rem);$('#tNet').textContent=eur(net);
+  $('#tTVA').textContent=fr?'non applicable':eur(tva);$('#tTTC').textContent=eur(ttc);$('#tAc').textContent=eur(ttc*ac);
+  $('#mention').textContent=(fr?'TVA non applicable, art. 293 B du CGI. ':'')+'Devis reçu avant l\'exécution des travaux. Validité : '+($('[data-k=valid]').value||30)+' jours à compter de la date d\'émission.';
+}
+$('#metier').onchange=e=>{const [g,i]=e.target.value.split('|');if(!g)return;const [d,u,p,t]=PRESETS[g][i];lines.push({d,q:1,u,p,t});e.target.value='';renderRows()};
+$('#addLine').onclick=()=>{lines.push({d:'',q:1,u:'u',p:0,t:10});renderRows()};
+$$('[data-k]').forEach(el=>el.addEventListener('input',totals));
+
+function collect(){const o={lines};$$('[data-k]').forEach(el=>o[el.dataset.k]=el.type==='checkbox'?el.checked:el.value);return o}
+function fill(o){$$('[data-k]').forEach(el=>{if(o[el.dataset.k]===undefined)return;el.type==='checkbox'?el.checked=o[el.dataset.k]:el.value=o[el.dataset.k]});lines=o.lines||[];renderRows()}
+function nextNum(){const d=new Date();return 'D'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+'-'+String(Math.floor(Math.random()*900)+100)}
+$('#save').onclick=()=>{try{localStorage.setItem('devis',JSON.stringify(collect()));alert('Devis enregistré dans ce navigateur.')}catch(e){alert('Enregistrement impossible : utilisez Exporter.')}};
+$('#export').onclick=()=>{const a=mk('a',{href:URL.createObjectURL(new Blob([JSON.stringify(collect(),null,1)],{type:'application/json'})),download:($('[data-k=num]').value||'devis')+'.json'});a.click()};
+$('#import').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>fill(JSON.parse(t)))};
+$('#new').onclick=()=>{if(confirm('Effacer ce devis et en commencer un nouveau ? (les infos de votre entreprise sont conservées)')){const k=collect();['num','date','objet','cNom','cAdr','cTel','cChantier','remise'].forEach(x=>k[x]='');k.remise=0;k.num=nextNum();k.date=new Date().toISOString().slice(0,10);k.lines=[];fill(k)}};
+$('#print').onclick=()=>window.print();
+
+let saved=null;try{saved=JSON.parse(localStorage.getItem('devis'))}catch(e){}
+if(saved)fill(saved);else{$('[data-k=num]').value=nextNum();$('[data-k=date]').value=new Date().toISOString().slice(0,10);lines.push({d:'',q:1,u:'u',p:0,t:10});renderRows()}
+</script>
+</body>
+</html>
